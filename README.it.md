@@ -4,7 +4,7 @@
 
 [English](README.md) · **Italiano**
 
-App iOS che avvisa quando ti avvicini a un varco ZTL di Milano (Area C, Area B, ZTL locali) mentre navighi con Google Maps, in auto o in moto.
+App iOS che avvisa quando ti avvicini a una ZTL di Milano (Area C, Area B, ZTL locali) o di Roma (Centro Storico, Tridente, Trastevere, San Lorenzo, Testaccio, Monti) mentre navighi con Google Maps, in auto o in moto.
 
 Gli avvisi arrivano come **Live Activity**, visibile su CarPlay, schermata di blocco e Dynamic Island, e opzionalmente a voce.
 
@@ -15,6 +15,7 @@ Gli avvisi arrivano come **Live Activity**, visibile su CarPlay, schermata di bl
 
 - **Varchi di Area C e Area B** dagli open data del Comune di Milano: avviso circa 400 m prima del varco nella direzione di marcia, livello "imminente" sotto i 120 m.
 - **ZTL locali e aree pedonali** (Brera, Sarpi, Navigli, Ticinese…): avviso quando la direzione di marcia porta dentro la zona, fino a 300 m prima.
+- **ZTL di Roma**: Centro Storico diurna e notturna, Monti, Tridente (A1), Trastevere diurna e notturna, San Lorenzo e Testaccio, dai confini pubblicati da Roma Servizi per la Mobilità. Gli orari sono quelli ufficiali, con festivi, notturne sospese ad agosto e giorni in più da maggio a ottobre; in moto si entra ovunque tranne nel Tridente. La Fascia Verde non è inclusa: riguarda solo i veicoli più inquinanti.
 - **Orari**: Area B e C nei feriali 7:30–19:30, festivi esclusi (nazionali e Sant'Ambrogio). Per ZTL e aree pedonali valgono gli orari riportati nelle note del dataset; dove mancano la zona è considerata sempre attiva.
 - **Auto o moto**: in moto si ignorano l'Area C e le zone in cui le deroghe ammettono le moto. Il veicolo viene riconosciuto dal dispositivo collegato (CarPlay, interfono) dopo averlo scelto una volta.
 - **Live Activity** colorata (arancione in avvicinamento, rosso se imminente), visibile su CarPlay anche sopra Google Maps; a strada libera si riduce a un piccolo scudo verde.
@@ -28,7 +29,7 @@ Gli avvisi arrivano come **Live Activity**, visibile su CarPlay, schermata di bl
 
 **[Scarica ZTLive sull'App Store](https://apps.apple.com/it/app/ztlive/id6835826176)**: gratis per iPhone, disponibile in Italia.
 
-Sito con la mappa interattiva delle ZTL di Milano: [ztlive.it](https://ztlive.it).
+Sito con la mappa interattiva delle ZTL: [ztlive.it](https://ztlive.it).
 
 Verificato su iPhone 15 Pro Max con iOS 27.0.1: aggiornamento in background con Google Maps aperto, CarPlay in auto e sul TFT di una Honda Africa Twin (audio nel casco con interfono collegato).
 
@@ -70,11 +71,13 @@ Il modo più semplice è l'[App Store](https://apps.apple.com/it/app/ztlive/id68
 
 ## Dati
 
-Fonte: [Portale Open Data del Comune di Milano](https://dati.comune.milano.it), licenza CC BY 4.0.
+Milano: [Portale Open Data del Comune di Milano](https://dati.comune.milano.it), licenza CC BY 4.0.
 
 - [Varchi Area C](https://dati.comune.milano.it/dataset/ds82_infogeo_varchi_elettronici_localizzazione_) (ds82)
 - [Varchi Area B](https://dati.comune.milano.it/dataset/ds959-varchi-areab) (ds959)
 - [Aree pedonali e ZTL](https://dati.comune.milano.it/dataset/ds51_trafficotrasporti_aree_pedonali_ztl) (ds51)
+
+Roma: [Open data di Roma Servizi per la Mobilità](https://data-rsm.opendata.arcgis.com), licenza CC BY 4.0: confini delle ZTL Centro Storico (diurna e notturna, con Monti), Tridente, Trastevere, San Lorenzo e Testaccio, convertiti in `zone_roma.json`. Gli orari, che il dataset non contiene, sono trascritti da [romamobilita.it](https://romamobilita.it/muoversi-a-roma/ztl-in-centro/).
 
 Per aggiornare i dati a mano: `python3 tools/build_zone_data.py`. GitHub Actions lo esegue ogni lunedì (`update-data.yml`) e salva i file se sono cambiati; l'app li scarica all'avvio (al massimo ogni 6 ore, o trascinando in basso la schermata Avvisi) e senza connessione usa quelli inclusi.
 
@@ -86,4 +89,4 @@ ZTLive è software libero: lo puoi usare, studiare, modificare e ridistribuire s
 
 Con un [permesso aggiuntivo](APP-STORE-EXCEPTION.md) (sezione 7 della GPLv3) l'app, anche modificata, si può distribuire tramite App Store e TestFlight, purché il codice sorgente resti disponibile con la stessa licenza.
 
-Copyright (C) 2026 Serafino Christian. I dati hanno licenze proprie: CC BY 4.0 per gli open data del Comune di Milano, ODbL per i dati di © OpenStreetMap usati nella mappa del sito.
+Copyright (C) 2026 Serafino Christian. I dati hanno licenze proprie: CC BY 4.0 per gli open data del Comune di Milano e di Roma Servizi per la Mobilità, ODbL per i dati di © OpenStreetMap usati nella mappa del sito.

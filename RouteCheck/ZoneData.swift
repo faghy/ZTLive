@@ -16,7 +16,7 @@ enum Vehicle: String, CaseIterable, Identifiable {
 @MainActor
 enum ZoneData {
     private(set) static var gates: [Gate] = loadGates()
-    /// ZTL, aree pedonali e perimetri di Area B e C.
+    /// ZTL e aree pedonali di Milano, perimetri di Area B e C, ZTL di Roma.
     private(set) static var zones: [LocalZone] = loadZones()
 
     /// Rilegge i file dopo un aggiornamento.
@@ -26,7 +26,7 @@ enum ZoneData {
     }
 
     static let gateFiles: [(name: String, zone: Zone)] = [("areac_varchi.geojson", .areaC), ("areab_varchi.geojson", .areaB)]
-    static let zonesFile = "zone_locali.json"
+    static let zoneFiles = ["zone_locali.json", "zone_roma.json"]
 
     private static func loadGates() -> [Gate] {
         gateFiles.flatMap { file -> [Gate] in
@@ -35,7 +35,7 @@ enum ZoneData {
     }
 
     private static func loadZones() -> [LocalZone] {
-        data(zonesFile, parse: LocalZoneLoader.load(json:)) ?? []
+        zoneFiles.flatMap { data($0, parse: LocalZoneLoader.load(json:)) ?? [] }
     }
 
     /// Prova prima il file scaricato e, se manca o non si legge, quello incluso nell'app.

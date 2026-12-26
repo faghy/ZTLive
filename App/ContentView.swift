@@ -57,7 +57,7 @@ struct ContentView: View {
                 } header: {
                     Text("Avvisi")
                 } footer: {
-                    Text("Area C: solo in auto, feriali 7:30-19:30 esclusi i festivi. ZTL e aree pedonali: sempre attive, salvo gli orari indicati dal Comune; ignorate in moto se le moto sono ammesse.")
+                    Text("Milano e Roma. Area C: solo in auto, feriali 7:30-19:30 esclusi i festivi. ZTL e aree pedonali: con gli orari ufficiali del Comune, sempre attive se non sono indicati; ignorate in moto se le moto sono ammesse (a Roma ovunque tranne il Tridente). Dati: Comune di Milano e Roma Servizi per la Mobilità, licenza CC BY 4.0.")
                 }
 
                 Section {

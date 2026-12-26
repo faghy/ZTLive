@@ -1,9 +1,9 @@
 # Copyright (C) 2026 Serafino Christian
 # SPDX-License-Identifier: GPL-3.0-or-later
 
-name: Aggiorna dati del Comune
+name: Aggiorna dati dei Comuni
 
-# Ogni lunedì scarica varchi e zone dal portale open data del Comune di Milano.
+# Ogni lunedì scarica varchi e zone dagli open data del Comune di Milano e di Roma Servizi per la Mobilità.
 # Se sono cambiati li salva nel repository: l'app li scarica da qui senza essere reinstallata.
 on:
   schedule:
@@ -26,12 +26,12 @@ jobs:
       - name: Salva le modifiche
         run: |
           if git diff --quiet -- Resources; then
-            echo "Nessuna modifica nei dati del Comune."
+            echo "Nessuna modifica nei dati dei Comuni."
             exit 0
           fi
           git diff --stat -- Resources
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add Resources
-          git commit -m "Dati del Comune aggiornati"
+          git commit -m "Dati dei Comuni aggiornati"
           git push

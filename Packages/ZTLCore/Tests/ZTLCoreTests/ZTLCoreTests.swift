@@ -159,6 +159,15 @@ final class LocalZoneTests: XCTestCase {
         XCTAssertNil(monitor.approach(from: inside, course: 0))
     }
 
+    func testNeighbouringPartOfSameZoneIsIgnored() {
+        let first = squareNorth()
+        // Seconda parte con lo stesso nome, subito a nord: chi è dentro la prima non riceve un nuovo avviso.
+        let shifted = first.rings.map { ring in ring.map { Coordinate(latitude: $0.latitude + 0.0009, longitude: $0.longitude) } }
+        let second = LocalZone(id: "ztl-2", name: "Prova", zone: .ztl, motoAllowed: false, schedule: nil, rings: shifted)
+        let inside = Coordinate(latitude: start.latitude + 0.0022, longitude: start.longitude)
+        XCTAssertNil(ZoneMonitor(zones: [first, second]).approach(from: inside, course: 0))
+    }
+
     func testLoader() throws {
         let json = """
         [{"id":7,"name":"Ticinese","kind":"ztl","motoAllowed":true,"schedule":[{"days":[1,2,3,4,5,6,7],"from":1200,"to":420}],
@@ -170,6 +179,33 @@ final class LocalZoneTests: XCTestCase {
         XCTAssertEqual(zones[0].id, "ztl-7")
         XCTAssertTrue(zones[0].motoAllowed)
         XCTAssertEqual(zones[0].schedule?.first?.from, 1200)
+    }
+
+    /// Il file vero di Roma (Resources/zone_roma.json): luoghi noti nelle ZTL giuste, orari e moto.
+    func testRomeZonesFromResources() throws {
+        let url = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("Resources/zone_roma.json")
+        let zones = try LocalZoneLoader.load(json: Data(contentsOf: url))
+        XCTAssertTrue(zones.allSatisfy { $0.city == .roma && $0.schedule != nil && $0.id.hasPrefix("roma-") })
+
+        func names(at point: Coordinate) -> Set<String> {
+            Set(zones.filter { $0.contains(point) }.map(\.name))
+        }
+        XCTAssertEqual(names(at: Coordinate(latitude: 41.8992, longitude: 12.4731)), ["Centro Storico"])            // Piazza Navona
+        XCTAssertEqual(names(at: Coordinate(latitude: 41.9058, longitude: 12.4823)), ["Centro Storico", "Tridente"]) // Piazza di Spagna
+        XCTAssertEqual(names(at: Coordinate(latitude: 41.8894, longitude: 12.4703)), ["Trastevere"])
+        XCTAssertEqual(names(at: Coordinate(latitude: 41.8975, longitude: 12.5148)), ["San Lorenzo"])
+        XCTAssertEqual(names(at: Coordinate(latitude: 41.9010, longitude: 12.5016)), [])                            // Termini
+
+        // In moto si entra ovunque tranne che nel Tridente.
+        let spagna = Coordinate(latitude: 41.9058, longitude: 12.4823)
+        let thursday = ISO8601DateFormatter().date(from: "2027-01-07T10:00:00+01:00")!
+        let moto = ZoneRules(isMotorcycle: true)
+        XCTAssertEqual(zones.filter { $0.contains(spagna) && moto.applies(to: $0, at: thursday) }.map(\.name), ["Tridente"])
+        let car = ZoneRules()
+        XCTAssertEqual(Set(zones.filter { $0.contains(spagna) && car.applies(to: $0, at: thursday) }.map(\.name)), ["Centro Storico", "Tridente"])
     }
 }
 
@@ -206,6 +242,47 @@ final class WeeklyScheduleTests: XCTestCase {
         XCTAssertTrue(ZoneSchedule.isHoliday(date("2026-12-25T10:00:00+01:00")))
         XCTAssertTrue(ZoneSchedule.isHoliday(date("2027-03-29T10:00:00+02:00")))  // Pasquetta 2027
         XCTAssertFalse(ZoneSchedule.isHoliday(date("2026-10-12T10:00:00+02:00")))
+    }
+
+    func testRomeHolidaysHaveTheirPatron() {
+        XCTAssertTrue(ZoneSchedule.isHoliday(date("2027-06-29T10:00:00+02:00"), city: .roma))   // Santi Pietro e Paolo
+        XCTAssertFalse(ZoneSchedule.isHoliday(date("2027-06-29T10:00:00+02:00"), city: .milano))
+        XCTAssertFalse(ZoneSchedule.isHoliday(date("2026-12-07T10:00:00+01:00"), city: .roma))
+    }
+
+    func testRomeCentroDiurna() {
+        let centro = [
+            WeeklyWindow(days: [1, 2, 3, 4, 5], from: 390, to: 1080, excludesHolidays: true),
+            WeeklyWindow(days: [6], from: 840, to: 1080, excludesHolidays: true),
+        ]
+        XCTAssertTrue(ZoneSchedule.isWithin(centro, at: date("2027-01-07T10:00:00+01:00"), city: .roma))   // giovedì
+        XCTAssertFalse(ZoneSchedule.isWithin(centro, at: date("2027-01-09T10:00:00+01:00"), city: .roma))  // sabato mattina
+        XCTAssertTrue(ZoneSchedule.isWithin(centro, at: date("2027-01-09T15:00:00+01:00"), city: .roma))   // sabato pomeriggio
+        XCTAssertFalse(ZoneSchedule.isWithin(centro, at: date("2027-01-06T10:00:00+01:00"), city: .roma))  // Epifania
+        XCTAssertFalse(ZoneSchedule.isWithin(centro, at: date("2027-06-29T10:00:00+02:00"), city: .roma))  // patrono
+    }
+
+    func testRomeNightZoneSkipsHolidaysAndAugust() {
+        let notturna = [WeeklyWindow(days: [5, 6], from: 1380, to: 180, months: [1, 2, 3, 4, 5, 6, 7, 9, 10, 11, 12], excludesHolidays: true)]
+        XCTAssertTrue(ZoneSchedule.isWithin(notturna, at: date("2027-01-08T23:30:00+01:00"), city: .roma))   // venerdì
+        XCTAssertTrue(ZoneSchedule.isWithin(notturna, at: date("2027-01-09T02:00:00+01:00"), city: .roma))   // notte ven-sab
+        XCTAssertFalse(ZoneSchedule.isWithin(notturna, at: date("2027-01-09T04:00:00+01:00"), city: .roma))
+        XCTAssertFalse(ZoneSchedule.isWithin(notturna, at: date("2027-08-06T23:30:00+02:00"), city: .roma))  // agosto
+        // Natale 2026 è un venerdì: la notte che inizia il 25 non conta, Santo Stefano nemmeno.
+        XCTAssertFalse(ZoneSchedule.isWithin(notturna, at: date("2026-12-26T01:00:00+01:00"), city: .roma))
+        XCTAssertFalse(ZoneSchedule.isWithin(notturna, at: date("2026-12-26T23:30:00+01:00"), city: .roma))
+    }
+
+    func testRomeMovidaZoneSummerDaysAndHolidays() {
+        let movida = [
+            WeeklyWindow(days: [5, 6], from: 1290, to: 180, months: [1, 2, 3, 4, 5, 6, 7, 9, 10, 11, 12]),
+            WeeklyWindow(days: [3, 4], from: 1290, to: 180, months: [5, 6, 7, 9, 10]),
+        ]
+        XCTAssertTrue(ZoneSchedule.isWithin(movida, at: date("2027-06-09T22:00:00+02:00"), city: .roma))   // mercoledì di giugno
+        XCTAssertTrue(ZoneSchedule.isWithin(movida, at: date("2027-06-10T02:00:00+02:00"), city: .roma))   // notte mer-gio
+        XCTAssertFalse(ZoneSchedule.isWithin(movida, at: date("2027-01-13T22:00:00+01:00"), city: .roma))  // mercoledì d'inverno
+        XCTAssertFalse(ZoneSchedule.isWithin(movida, at: date("2027-08-13T22:00:00+02:00"), city: .roma))  // venerdì d'agosto
+        XCTAssertTrue(ZoneSchedule.isWithin(movida, at: date("2026-12-25T22:00:00+01:00"), city: .roma))   // anche se festivo
     }
 
     func testAreaInactiveOnWeekdayHoliday() {

@@ -4,7 +4,7 @@
 import Foundation
 import ZTLCore
 
-/// Scarica dal repository i dati del Comune rigenerati ogni settimana da GitHub Actions,
+/// Scarica dal repository i dati dei Comuni (Milano e Roma) rigenerati ogni settimana da GitHub Actions,
 /// così le modifiche a varchi e zone arrivano senza reinstallare l'app.
 @MainActor
 enum ZoneDataUpdater {
@@ -38,7 +38,9 @@ enum ZoneDataUpdater {
         for file in ZoneData.gateFiles {
             changed = await download(file.name) { !(try GateLoader.load(geoJSON: $0, zone: file.zone)).isEmpty } || changed
         }
-        changed = await download(ZoneData.zonesFile) { !(try LocalZoneLoader.load(json: $0)).isEmpty } || changed
+        for file in ZoneData.zoneFiles {
+            changed = await download(file) { !(try LocalZoneLoader.load(json: $0)).isEmpty } || changed
+        }
 
         if changed {
             defaults.set(Date(), forKey: "dataUpdatedAt")

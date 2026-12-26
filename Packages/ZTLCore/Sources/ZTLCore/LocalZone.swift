@@ -5,24 +5,38 @@ import Foundation
 
 /// Fascia oraria settimanale. Inizia nei `days` (1 = lunedì ... 7 = domenica) ai minuti `from`;
 /// se `to` <= `from` prosegue fino ai minuti `to` del giorno dopo.
+/// Mesi e festivi si controllano sul giorno in cui la fascia inizia.
 public struct WeeklyWindow: Codable, Equatable, Sendable {
     public let days: [Int]
     public let from: Int
     public let to: Int
+    /// Mesi in cui vale (1 = gennaio); `nil` = tutto l'anno.
+    public let months: [Int]?
+    /// `true` = non vale nei giorni festivi.
+    public let excludesHolidays: Bool?
 
-    public init(days: [Int], from: Int, to: Int) {
+    public init(days: [Int], from: Int, to: Int, months: [Int]? = nil, excludesHolidays: Bool? = nil) {
         self.days = days
         self.from = from
         self.to = to
+        self.months = months
+        self.excludesHolidays = excludesHolidays
     }
 }
 
-/// Zona delimitata da un poligono (dataset ds51 del Comune di Milano): ZTL, area pedonale,
+/// Città con zone proprie: cambia il santo patrono tra i festivi.
+public enum City: String, Codable, Sendable {
+    case milano
+    case roma
+}
+
+/// Zona delimitata da un poligono: ZTL e aree pedonali di Milano (dataset ds51) e ZTL di Roma,
 /// o il perimetro di Area B / Area C usato per controllare i percorsi.
 public struct LocalZone: Identifiable, Sendable {
     public let id: String
     public let name: String
     public let zone: Zone
+    public let city: City
     /// Le deroghe consentono l'accesso alle moto.
     public let motoAllowed: Bool
     /// `nil` = sempre attiva.
@@ -30,10 +44,11 @@ public struct LocalZone: Identifiable, Sendable {
     let rings: [[Coordinate]]
     let bounds: BoundingBox
 
-    public init(id: String, name: String, zone: Zone, motoAllowed: Bool, schedule: [WeeklyWindow]?, rings: [[Coordinate]]) {
+    public init(id: String, name: String, zone: Zone, city: City = .milano, motoAllowed: Bool, schedule: [WeeklyWindow]?, rings: [[Coordinate]]) {
         self.id = id
         self.name = name
         self.zone = zone
+        self.city = city
         self.motoAllowed = motoAllowed
         self.schedule = schedule
         self.rings = rings
@@ -42,7 +57,7 @@ public struct LocalZone: Identifiable, Sendable {
 
     public func isActive(at date: Date) -> Bool {
         guard let schedule else { return true }
-        return ZoneSchedule.isWithin(schedule, at: date)
+        return ZoneSchedule.isWithin(schedule, at: date, city: city)
     }
 
     /// Regola pari-dispari su tutti gli anelli: gestisce poligoni multipli e buchi.
@@ -112,7 +127,7 @@ struct BoundingBox: Sendable {
     }
 }
 
-/// Legge Resources/zone_locali.json, generato da tools/build_zone_data.py.
+/// Legge Resources/zone_locali.json e Resources/zone_roma.json, generati da tools/build_zone_data.py.
 public enum LocalZoneLoader {
     public static func load(json data: Data) throws -> [LocalZone] {
         let raw: [RawZone]
@@ -135,10 +150,12 @@ public enum LocalZoneLoader {
                     pair.count >= 2 ? Coordinate(latitude: pair[0], longitude: pair[1]) : nil
                 }
             }
+            let city = zone.city.flatMap(City.init(rawValue:)) ?? .milano
             return LocalZone(
-                id: "\(zone.kind)-\(zone.id)",
+                id: city == .milano ? "\(zone.kind)-\(zone.id)" : "\(city.rawValue)-\(zone.kind)-\(zone.id)",
                 name: zone.name,
                 zone: kind,
+                city: city,
                 motoAllowed: zone.motoAllowed,
                 schedule: zone.schedule,
                 rings: rings
@@ -151,6 +168,7 @@ private struct RawZone: Decodable {
     let id: Int
     let name: String
     let kind: String
+    let city: String?
     let motoAllowed: Bool
     let schedule: [WeeklyWindow]?
     let rings: [[[Double]]]
@@ -171,10 +189,13 @@ public struct ZoneMonitor: Sendable {
     }
 
     /// Senza direzione di marcia non avvisa: da fermi non si sa dove si andrà.
-    /// Le zone in cui ci si trova già vengono ignorate.
+    /// Le zone in cui ci si trova già vengono ignorate, insieme alle altre parti con lo stesso nome
+    /// (Trastevere e Tridente sono pubblicate in due poligoni confinanti).
     public func approach(from position: Coordinate, course: Double?) -> Approach? {
         guard let course else { return nil }
-        let candidates = zones.filter { $0.isNear(position, within: lookahead) && !$0.contains(position) }
+        let nearby = zones.filter { $0.isNear(position, within: lookahead) }
+        let inside = Set(nearby.filter { $0.contains(position) }.map(\.name))
+        let candidates = nearby.filter { !inside.contains($0.name) }
         guard !candidates.isEmpty else { return nil }
 
         var distance = step

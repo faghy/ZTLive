@@ -2,7 +2,8 @@
 # Copyright (C) 2026 Serafino Christian
 # SPDX-License-Identifier: GPL-3.0-or-later
 
-"""Genera Resources/zone_locali.json dal dataset ds51 (aree pedonali e ZTL) del Comune di Milano.
+"""Genera Resources/zone_locali.json dal dataset ds51 (aree pedonali e ZTL) del Comune di Milano
+e Resources/zone_roma.json dai confini delle ZTL pubblicati da Roma Servizi per la Mobilità.
 
 Uso: python3 tools/build_zone_data.py [percorso/disciplina_aree.geojson]
 Senza argomenti scarica il dataset dal portale open data, insieme ai varchi di Area C (ds82) e Area B (ds959).
@@ -124,6 +125,7 @@ def main():
     else:
         data = json.loads(download(SOURCE_URL))
         update_gates()
+        update_rome()
 
     zones = []
     for feature in data["features"]:
@@ -146,6 +148,91 @@ def main():
     OUTPUT.write_text(json.dumps(zones, ensure_ascii=False, separators=(",", ":")))
     counts = {kind: sum(zone["kind"] == kind for zone in zones) for kind in KINDS.values()}
     print(f"{OUTPUT.name}: {len(zones)} zone {counts}")
+
+
+
+# --- Roma -------------------------------------------------------------------------------------
+# Confini ufficiali di Roma Servizi per la Mobilità (open data, licenza CC BY 4.0):
+# https://data-rsm.opendata.arcgis.com
+ROME_OUTPUT = RESOURCES / "zone_roma.json"
+ROME_SERVICES = "https://services2.arcgis.com/NZMqCJwY3kMjFOqf/arcgis/rest/services/"
+
+WEEKDAYS = [1, 2, 3, 4, 5]
+AUGUST_OFF = [1, 2, 3, 4, 5, 6, 7, 9, 10, 11, 12]
+MAY_OCTOBER = [5, 6, 7, 9, 10]
+
+# Orari trascritti da https://romamobilita.it/muoversi-a-roma/ztl-in-centro/ (aggiornata il 02/12/2026).
+# "esclusi i festivi" → excludesHolidays; "nel mese di agosto non è attiva" → months senza agosto.
+ROME_CENTRO_DIURNA = [
+    window(WEEKDAYS, "06:30", "18:00") | {"excludesHolidays": True},
+    window([6], "14:00", "18:00") | {"excludesHolidays": True},
+]
+# Venerdì e sabato 23-3, esclusi i festivi, non in agosto (Centro e Monti, Testaccio).
+ROME_NOTTURNA_23 = [window([5, 6], "23:00", "03:00") | {"excludesHolidays": True, "months": AUGUST_OFF}]
+# Venerdì e sabato 21:30-3 anche se festivi; da maggio a ottobre anche mercoledì e giovedì; non in agosto.
+ROME_NOTTURNA_MOVIDA = [
+    window([5, 6], "21:30", "03:00") | {"months": AUGUST_OFF},
+    window([3, 4], "21:30", "03:00") | {"months": MAY_OCTOBER},
+]
+ROME_TRASTEVERE_DIURNA = [window([1, 2, 3, 4, 5, 6], "06:30", "10:00") | {"excludesHolidays": True}]
+ROME_TRIDENTE = [
+    window(WEEKDAYS, "06:30", "19:00") | {"excludesHolidays": True},
+    window([6], "10:00", "19:00") | {"excludesHolidays": True},
+]
+
+# (servizio/layer, id della zona, nome, orari, moto libere). Moto e ciclomotori entrano liberamente
+# in tutte le ZTL tranne il Tridente (A1). I layer con più poligoni diventano una zona per poligono.
+ROME_ZONES = [
+    ("confini_ZTL_centro_diurna/FeatureServer/0", 100, "Centro Storico", ROME_CENTRO_DIURNA, True),
+    ("ZTL_Centro_notturna/FeatureServer/2", 110, "Centro Storico", ROME_NOTTURNA_23, True),
+    # Gli orari di Monti non sono indicati a parte: il Comune la pubblica insieme alla notturna del Centro.
+    ("ZTL_Centro_notturna/FeatureServer/3", 120, "Monti", ROME_NOTTURNA_23, True),
+    ("ZTL_Trastevere/FeatureServer/1", 200, "Trastevere", ROME_TRASTEVERE_DIURNA, True),
+    ("ZTL_Trastevere/FeatureServer/2", 210, "Trastevere", ROME_NOTTURNA_MOVIDA, True),
+    ("San_Lorenzo/FeatureServer/1", 300, "San Lorenzo", ROME_NOTTURNA_MOVIDA, True),
+    ("Testaccio/FeatureServer/1", 400, "Testaccio", ROME_NOTTURNA_23, True),
+    ("ZTL_Tridente/FeatureServer/1", 500, "Tridente", ROME_TRIDENTE, False),
+]
+# La Fascia Verde è esclusa: vieta solo i veicoli più inquinanti (auto benzina fino a Euro 2, diesel fino a Euro 3).
+
+
+def geometry_rings(geometry):
+    """Anelli [lat, lon] di Polygon, MultiPolygon o di una linea chiusa (il Tridente è pubblicato come linee)."""
+    kind, coordinates = geometry["type"], geometry["coordinates"]
+    if kind == "Polygon":
+        polygons = [coordinates]
+    elif kind == "MultiPolygon":
+        polygons = coordinates
+    elif kind == "LineString" and coordinates[0] == coordinates[-1]:
+        polygons = [[coordinates]]
+    else:
+        return []
+    return [[[round(lat, 6), round(lon, 6)] for lon, lat, *_ in ring] for polygon in polygons for ring in polygon]
+
+
+def update_rome():
+    zones = []
+    for layer, first_id, name, schedule, moto_allowed in ROME_ZONES:
+        url = ROME_SERVICES + layer + "/query?where=1%3D1&outFields=FID&outSR=4326&f=geojson"
+        features = json.loads(download(url))["features"]
+        if not features:
+            sys.exit(f"Roma, {layer}: nessun confine scaricato, file non aggiornato")
+        for index, feature in enumerate(features):
+            rings_ = geometry_rings(feature["geometry"])
+            if not rings_:
+                sys.exit(f"Roma, {layer}: geometria {feature['geometry']['type']} non gestita")
+            zones.append({
+                "id": first_id + index,
+                "name": name,
+                "kind": "ztl",
+                "city": "roma",
+                "motoAllowed": moto_allowed,
+                "schedule": schedule,
+                "rings": rings_,
+            })
+    check_count(ROME_OUTPUT, len(zones))
+    ROME_OUTPUT.write_text(json.dumps(zones, ensure_ascii=False, separators=(",", ":")))
+    print(f"{ROME_OUTPUT.name}: {len(zones)} zone")
 
 
 if __name__ == "__main__":

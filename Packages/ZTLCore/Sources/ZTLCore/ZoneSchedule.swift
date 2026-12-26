@@ -30,7 +30,7 @@ public enum ZoneSchedule {
         return nil
     }
 
-    public static func isWithin(_ windows: [WeeklyWindow], at date: Date) -> Bool {
+    public static func isWithin(_ windows: [WeeklyWindow], at date: Date, city: City = .milano) -> Bool {
         let components = milan.dateComponents([.weekday, .hour, .minute], from: date)
         guard let weekday = components.weekday, let hour = components.hour, let minute = components.minute else {
             return false
@@ -39,23 +39,35 @@ public enum ZoneSchedule {
         let day = weekday == 1 ? 7 : weekday - 1
         let previousDay = day == 1 ? 7 : day - 1
         let minutes = hour * 60 + minute
+        let yesterday = milan.date(byAdding: .day, value: -1, to: date) ?? date
 
         return windows.contains { window in
             if window.from < window.to {
                 return window.days.contains(day) && minutes >= window.from && minutes < window.to
+                    && applies(window, startingOn: date, city: city)
             }
-            return (window.days.contains(day) && minutes >= window.from)
-                || (window.days.contains(previousDay) && minutes < window.to)
+            return (window.days.contains(day) && minutes >= window.from && applies(window, startingOn: date, city: city))
+                || (window.days.contains(previousDay) && minutes < window.to && applies(window, startingOn: yesterday, city: city))
         }
     }
 
-    /// Festività nazionali più Sant'Ambrogio (7 dicembre), patrono di Milano.
-    public static func isHoliday(_ date: Date) -> Bool {
+    /// Mesi ed esclusione dei festivi, controllati sul giorno in cui la fascia inizia.
+    private static func applies(_ window: WeeklyWindow, startingOn day: Date, city: City) -> Bool {
+        if let months = window.months, let month = milan.dateComponents([.month], from: day).month, !months.contains(month) {
+            return false
+        }
+        return window.excludesHolidays != true || !isHoliday(day, city: city)
+    }
+
+    /// Festività nazionali più il santo patrono: Sant'Ambrogio (7 dicembre) a Milano,
+    /// Santi Pietro e Paolo (29 giugno) a Roma.
+    public static func isHoliday(_ date: Date, city: City = .milano) -> Bool {
         let components = milan.dateComponents([.year, .month, .day], from: date)
         guard let year = components.year, let month = components.month, let day = components.day else {
             return false
         }
-        let fixed = [(1, 1), (1, 6), (4, 25), (5, 1), (6, 2), (8, 15), (11, 1), (12, 7), (12, 8), (12, 25), (12, 26)]
+        let patron = city == .milano ? (12, 7) : (6, 29)
+        let fixed = [(1, 1), (1, 6), (4, 25), (5, 1), (6, 2), (8, 15), (11, 1), (12, 8), (12, 25), (12, 26), patron]
         if fixed.contains(where: { $0 == (month, day) }) {
             return true
         }

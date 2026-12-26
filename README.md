@@ -4,7 +4,7 @@
 
 **English** · [Italiano](README.it.md)
 
-iOS app that warns you when you are approaching a Milan restricted traffic zone gate (Area C, Area B, local ZTLs) while navigating with Google Maps, by car or by motorcycle.
+iOS app that warns you when you are approaching a restricted traffic zone in Milan (Area C, Area B, local ZTLs) or Rome (Centro Storico, Tridente, Trastevere, San Lorenzo, Testaccio, Monti) while navigating with Google Maps, by car or by motorcycle.
 
 Alerts are shown as a **Live Activity**, visible on CarPlay, the Lock Screen and the Dynamic Island, with optional voice announcements.
 
@@ -15,6 +15,7 @@ Alerts are shown as a **Live Activity**, visible on CarPlay, the Lock Screen and
 
 - **Area C and Area B gates** from the City of Milan open data: alert about 400 m before a gate in your direction of travel, "imminent" level below 120 m.
 - **Local ZTLs and pedestrian areas** (Brera, Sarpi, Navigli, Ticinese…): alert when your direction of travel leads into the zone, up to 300 m ahead.
+- **Rome ZTLs**: Centro Storico day and night, Monti, Tridente (A1), Trastevere day and night, San Lorenzo and Testaccio, from the boundaries published by Roma Servizi per la Mobilità. Official hours, including public holidays, night zones paused in August and extra days from May to October; motorcycles may enter everywhere except the Tridente. The Fascia Verde is not included: it only concerns the most polluting vehicles.
 - **Schedules**: Area B and C on weekdays 7:30–19:30, public holidays excluded (national holidays and Sant'Ambrogio). Local ZTLs and pedestrian areas follow the hours listed in the dataset notes; where none are given, the zone is treated as always active.
 - **Car or motorcycle**: on a motorcycle, Area C and zones whose exemptions allow motorcycles are ignored. The vehicle is recognised from the connected device (CarPlay, helmet intercom) after you pick it once.
 - **Colour-coded Live Activity** (orange when approaching, red when imminent), shown on CarPlay on top of Google Maps; when the road is clear it shrinks to a small green shield.
@@ -28,7 +29,7 @@ Alerts are shown as a **Live Activity**, visible on CarPlay, the Lock Screen and
 
 **[Get ZTLive on the App Store](https://apps.apple.com/it/app/ztlive/id6835826176)**: free for iPhone, available in Italy.
 
-Website with the interactive map of Milan's ZTLs: [ztlive.it](https://ztlive.it).
+Website with the interactive ZTL map: [ztlive.it](https://ztlive.it).
 
 Tested on an iPhone 15 Pro Max running iOS 27.0.1: background updates with Google Maps in the foreground, CarPlay in a car and on the TFT display of a Honda Africa Twin (audio in the helmet with the intercom connected).
 
@@ -70,11 +71,13 @@ The easiest way is the [App Store](https://apps.apple.com/it/app/ztlive/id683582
 
 ## Data
 
-Source: [City of Milan Open Data portal](https://dati.comune.milano.it), CC BY 4.0 licence.
+Milan: [City of Milan Open Data portal](https://dati.comune.milano.it), CC BY 4.0 licence.
 
 - [Area C gates](https://dati.comune.milano.it/dataset/ds82_infogeo_varchi_elettronici_localizzazione_) (ds82)
 - [Area B gates](https://dati.comune.milano.it/dataset/ds959-varchi-areab) (ds959)
 - [Pedestrian areas and ZTLs](https://dati.comune.milano.it/dataset/ds51_trafficotrasporti_aree_pedonali_ztl) (ds51)
+
+Rome: [Roma Servizi per la Mobilità open data](https://data-rsm.opendata.arcgis.com), CC BY 4.0 licence: boundaries of the Centro Storico (day and night, with Monti), Tridente, Trastevere, San Lorenzo and Testaccio ZTLs, converted to `zone_roma.json`. The hours, which the dataset does not include, are transcribed from [romamobilita.it](https://romamobilita.it/muoversi-a-roma/ztl-in-centro/).
 
 To refresh the data by hand: `python3 tools/build_zone_data.py`. GitHub Actions runs it every Monday (`update-data.yml`) and commits the files when they change; the app downloads them on launch (at most every 6 hours, or by pulling down the Alerts screen) and falls back to the bundled copy when offline.
 
@@ -86,4 +89,4 @@ ZTLive is free software: you can use, study, modify and redistribute it under th
 
 An [additional permission](APP-STORE-EXCEPTION.md) (GPLv3 section 7) lets the app, modified or not, be distributed through the App Store and TestFlight, provided the source code stays available under the same license.
 
-Copyright (C) 2026 Serafino Christian. The data have their own licenses: CC BY 4.0 for the City of Milan open data, ODbL for the © OpenStreetMap data used in the website map.
+Copyright (C) 2026 Serafino Christian. The data have their own licenses: CC BY 4.0 for the City of Milan and Roma Servizi per la Mobilità open data, ODbL for the © OpenStreetMap data used in the website map.
