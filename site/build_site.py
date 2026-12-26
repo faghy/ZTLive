@@ -27,6 +27,7 @@ STATE = HERE / "state.json"
 
 GITHUB = "https://github.com/faghy/ZTLive"
 APP_STORE = "https://apps.apple.com/it/app/ztlive/id6835826176"
+DISBIGLE = "https://app.disbigle.com/@faghy"
 # Matomo su server3, modalità anonima (senza cookie, nessun consenso): None finché il sito non esiste.
 MATOMO_URL = "https://analytics.dueclic.eu"
 MATOMO_SITE_ID = 57
@@ -152,6 +153,16 @@ def app_store_badge(align="center"):
         f'<a href="{APP_STORE}" target="_blank" rel="noopener" aria-label="Scarica ZTLive su App Store">'
         f'<img src="data:image/svg+xml;base64,{svg}" alt="Scarica su App Store" width="162" height="54" '
         f'style="height:54px;width:auto;display:inline-block"></a></p>')
+
+
+def disbigle_link():
+    """«Scrivimi su Disbigle» con la nuvoletta copiata nel sito (T-20261225-01)."""
+    svg = base64.b64encode((HERE / "img" / "disbigle.svg").read_bytes()).decode()
+    return Doc().html(
+        f'<p style="text-align:center;margin:1rem 0 0">'
+        f'<a href="{DISBIGLE}" rel="me" target="_blank" style="color:inherit;display:inline-flex;align-items:center;gap:.4em">'
+        f'<img src="data:image/svg+xml;base64,{svg}" alt="" aria-hidden="true" width="18" height="18" '
+        f'style="width:18px;height:18px">Scrivimi su Disbigle</a></p>')
 
 
 def inline(content):
@@ -282,6 +293,7 @@ def home(media):
             d.p("Gratis sull'App Store per iPhone. Novità, nuove città e il codice del progetto sono su GitHub.", "cv-lead"),
             app_store_badge(),
             d.buttons([("Segui su GitHub", GITHUB, True)]),
+            disbigle_link(),
         ], anchor="scarica"),
     ]
     return document(blocks)
